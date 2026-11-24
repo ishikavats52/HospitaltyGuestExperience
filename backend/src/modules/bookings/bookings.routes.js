@@ -254,7 +254,7 @@ router.post('/', authenticate, enforceTenantIsolation, async (req, res, next) =>
     }
 
     const nowIso = new Date().toISOString();
-    const nowTimeStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const nowTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
 
     // 5. Create Booking
     const newBooking = await Booking.create({
@@ -404,7 +404,7 @@ router.get('/magic/:ref', async (req, res, next) => {
       stay?.status === 'CHECKED_IN';
 
     const nowIso = new Date().toISOString();
-    const nowTimeStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const nowTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
 
     if (!stay && booking) {
       const rawQrToken = crypto.randomBytes(16).toString('hex');
@@ -485,7 +485,7 @@ router.patch('/:id/checkin', authenticate, async (req, res, next) => {
 
     let stay = await Stay.findOne({ bookingId: booking._id });
     const nowIso = new Date().toISOString();
-    const nowTimeStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const nowTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
 
     const targetRoomId = roomId || booking.roomId;
     let assignedRoom = null;

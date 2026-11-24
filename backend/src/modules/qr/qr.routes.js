@@ -84,8 +84,8 @@ export async function compileGuest360(stayId) {
   const foodTotal = foodOrders.reduce((sum, ord) => sum + (ord.totalAmount || 0), 0);
   const servicesTotal = serviceRequests.reduce((sum, req) => sum + (req.price || 0), 0);
   const subtotal = roomTariff + foodTotal + servicesTotal;
-  const tax = Math.round(subtotal * 0.12);
-  const grandTotal = subtotal + tax;
+  const tax = 0; // GST removed per requirement
+  const grandTotal = subtotal;
 
   return {
     stayId: stay._id,

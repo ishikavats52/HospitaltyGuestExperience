@@ -16,8 +16,18 @@ api.interceptors.request.use(
     let token = null;
 
     if (isGuestPath) {
-      // Guest Portal & Express Stay Links
-      token = localStorage.getItem('aura_guest_token') || localStorage.getItem('aura_token');
+      // Guest Portal & Express Stay Links (tab-isolated sessionStorage prevents multi-tab collision)
+      const searchParams = new URLSearchParams(window.location.search);
+      const stayParam = searchParams.get('stay') || searchParams.get('booking');
+      let refToken = null;
+      if (stayParam) {
+        refToken = localStorage.getItem(`aura_guest_token_${stayParam.toUpperCase()}`);
+      }
+      token =
+        refToken ||
+        sessionStorage.getItem('aura_guest_token') ||
+        localStorage.getItem('aura_guest_token') ||
+        localStorage.getItem('aura_token');
     } else {
       // Admin, Staff & SuperAdmin Portals (Always prioritize Admin / Staff credentials)
       token = localStorage.getItem('aura_admin_token') || localStorage.getItem('aura_staff_token');

@@ -346,12 +346,12 @@ export const BillingPage = () => {
             <Receipt size={26} />
           </div>
           <div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Taxes & GST (12%)</div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Taxes & GST (0% - Exempt)</div>
             <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              ₹{Math.round(totalCalculatedRevenue * 0.12).toLocaleString('en-IN')}
+              ₹0
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Statutory hospitality tax
+              Zero GST applied on guests
             </div>
           </div>
         </div>
@@ -507,7 +507,7 @@ export const BillingPage = () => {
                           ₹{(g.folioBalance || 4500).toLocaleString('en-IN')}
                         </div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          incl. 12% GST
+                          Net Direct Folio (0% GST)
                         </div>
                       </td>
 
@@ -735,8 +735,8 @@ export const BillingPage = () => {
                     <span>₹{folioData.subtotal?.toLocaleString('en-IN')}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Hospitality GST (12%):</span>
-                    <span>₹{folioData.taxAmount?.toLocaleString('en-IN')}</span>
+                    <span style={{ color: 'var(--text-secondary)' }}>Hospitality GST (0%):</span>
+                    <span>₹0</span>
                   </div>
                   <div
                     style={{

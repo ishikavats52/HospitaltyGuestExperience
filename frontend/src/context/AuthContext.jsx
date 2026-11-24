@@ -41,7 +41,19 @@ export const AuthProvider = ({ children }) => {
           }
         }
       } else if (isGuestPath) {
-        activeToken = localStorage.getItem('aura_guest_token') || localStorage.getItem('aura_token');
+        // Tab-isolated sessionStorage prevents multi-tab profile collision.
+        // Also support URL param recovery (?stay= or ?booking=)
+        const searchParams = new URLSearchParams(window.location.search);
+        const stayParam = searchParams.get('stay') || searchParams.get('booking');
+        let refToken = null;
+        if (stayParam) {
+          refToken = localStorage.getItem(`aura_guest_token_${stayParam.toUpperCase()}`);
+        }
+        activeToken =
+          refToken ||
+          sessionStorage.getItem('aura_guest_token') ||
+          localStorage.getItem('aura_guest_token') ||
+          localStorage.getItem('aura_token');
       } else {
         activeToken = localStorage.getItem('aura_admin_token') || localStorage.getItem('aura_token');
       }
@@ -117,6 +129,7 @@ export const AuthProvider = ({ children }) => {
 
   const setGuestSession = (newToken, guestData) => {
     if (newToken) {
+      sessionStorage.setItem('aura_guest_token', newToken);
       localStorage.setItem('aura_guest_token', newToken);
     }
     const existingAdminToken = localStorage.getItem('aura_admin_token');
@@ -126,11 +139,16 @@ export const AuthProvider = ({ children }) => {
 
     if (guestData) {
       const payloadStr = typeof guestData === 'string' ? guestData : JSON.stringify(guestData);
+      sessionStorage.setItem('aura_guest_user', payloadStr);
       localStorage.setItem('aura_guest_user', payloadStr);
       if (!existingAdminToken) {
         localStorage.setItem('aura_user', payloadStr);
       }
       const parsedObj = typeof guestData === 'string' ? JSON.parse(guestData) : guestData;
+      const bNum = parsedObj?.bookingNumber || parsedObj?.booking?.bookingNumber;
+      if (bNum && newToken) {
+        localStorage.setItem(`aura_guest_token_${bNum.toUpperCase()}`, newToken);
+      }
       setCurrentUser(parsedObj);
     }
     if (newToken) {
@@ -139,6 +157,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const clearGuestSession = () => {
+    sessionStorage.removeItem('aura_guest_token');
+    sessionStorage.removeItem('aura_guest_user');
     localStorage.removeItem('aura_guest_token');
     localStorage.removeItem('aura_guest_user');
     const existingAdminToken = localStorage.getItem('aura_admin_token');
@@ -154,7 +174,7 @@ export const AuthProvider = ({ children }) => {
     const isStaffOrAdmin = pathname.startsWith('/admin') || pathname.startsWith('/super-admin') || pathname.startsWith('/staff');
     const currentToken = isStaffOrAdmin
       ? (localStorage.getItem('aura_admin_token') || localStorage.getItem('aura_token'))
-      : (localStorage.getItem('aura_guest_token') || localStorage.getItem('aura_token'));
+      : (sessionStorage.getItem('aura_guest_token') || localStorage.getItem('aura_guest_token') || localStorage.getItem('aura_token'));
 
     if (!currentToken) return null;
     try {

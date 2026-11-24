@@ -540,44 +540,6 @@ export const FoodMenuPage = () => {
           </div>
         </div>
       )}
-
-      {/* Floating Cart Settlement Bar */}
-      {Object.keys(cart).length > 0 && (
-        <div
-          className="glass-panel"
-          style={{
-            position: 'sticky',
-            bottom: 'max(72px, calc(65px + env(safe-area-inset-bottom)))',
-            padding: '14px 18px',
-            background: 'rgba(255, 255, 255, 0.96)',
-            backdropFilter: 'blur(16px)',
-            borderColor: 'var(--border-active)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            boxShadow: '0 8px 30px rgba(45, 35, 25, 0.14)',
-            zIndex: 45,
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              {Object.keys(cart).length} Items in Cart
-            </div>
-            <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--gold-primary)' }}>
-              ₹{cartTotal}
-            </div>
-          </div>
-
-          <button
-            onClick={handlePlaceOrder}
-            disabled={ordering}
-            className="btn btn-gold"
-            style={{ padding: '10px 20px', fontSize: '0.88rem' }}
-          >
-            <ShoppingBag size={16} /> {ordering ? 'Placing...' : 'Place Order'}
-          </button>
-        </div>
-      )}
     </div>
   );
 };

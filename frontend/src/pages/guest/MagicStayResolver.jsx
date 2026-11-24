@@ -70,13 +70,11 @@ export const MagicStayResolver = () => {
 
         // Responsive transition after brief luxury welcome
         setTimeout(() => {
-          if (data.redirectUrl) {
-            navigate(data.redirectUrl, { replace: true });
-          } else if (data.isStayActive) {
-            navigate('/guest/dashboard', { replace: true });
-          } else {
-            navigate('/guest/checkin', { replace: true });
-          }
+          const targetUrl = data.redirectUrl || (data.isStayActive ? '/guest/dashboard' : '/guest/checkin');
+          const finalUrl = targetUrl.includes('?')
+            ? `${targetUrl}&stay=${encodeURIComponent(cleanRef)}`
+            : `${targetUrl}?stay=${encodeURIComponent(cleanRef)}`;
+          navigate(finalUrl, { replace: true });
         }, 350);
       } catch (err) {
         setError(err.message || 'Invalid or expired magic link. Please check with the front desk.');

@@ -211,8 +211,8 @@ export const AccountsFolio = () => {
                   <span>₹{folioData.subtotal}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                  <span>Hospitality GST (12%)</span>
-                  <span>₹{folioData.taxAmount}</span>
+                  <span>GST Tax (0% - Exempt)</span>
+                  <span>₹0</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 800, color: 'var(--gold-dark)', marginTop: '4px' }}>
                   <span>Total Payable</span>

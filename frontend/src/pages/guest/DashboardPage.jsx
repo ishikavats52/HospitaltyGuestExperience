@@ -47,17 +47,33 @@ export const DashboardPage = () => {
     '';
 
   const checkInDisplayTime = (() => {
+    const rawTime = stay?.checkedInAt || booking?.checkedInAt || stay?.createdAt;
+    if (rawTime) {
+      try {
+        const d = new Date(rawTime);
+        if (!isNaN(d.getTime())) {
+          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+        }
+      } catch (_) {}
+    }
     if (stay?.checkInTime) return stay.checkInTime;
     if (booking?.checkInTime) return booking.checkInTime;
-    const rawTime = stay?.checkedInAt || booking?.checkedInAt || stay?.createdAt;
-    if (!rawTime) return null;
-    try {
-      const d = new Date(rawTime);
-      if (isNaN(d.getTime())) return null;
-      return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-    } catch (_) {
-      return null;
+    return null;
+  })();
+
+  const checkOutDisplayTime = (() => {
+    const rawTime = stay?.checkedOutAt || booking?.checkedOutAt;
+    if (rawTime) {
+      try {
+        const d = new Date(rawTime);
+        if (!isNaN(d.getTime())) {
+          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+        }
+      } catch (_) {}
     }
+    if (stay?.checkOutTime) return stay.checkOutTime;
+    if (booking?.checkOutTime) return booking.checkOutTime;
+    return '11:00 AM';
   })();
 
   // Real-time status determination
@@ -235,7 +251,8 @@ export const DashboardPage = () => {
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            <Clock size={16} color="var(--gold-primary)" /> Checkout: 11:00 AM
+            <Clock size={16} color={isCheckedOut ? 'var(--text-muted)' : 'var(--gold-primary)'} />
+            {isCheckedOut ? `Checked Out: ${checkOutDisplayTime}` : 'Checkout: 11:00 AM'}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
             <Wifi size={16} color="var(--secondary-accent)" /> WiFi: GrandGuest_5G

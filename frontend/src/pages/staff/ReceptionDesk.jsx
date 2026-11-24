@@ -1016,8 +1016,8 @@ export const ReceptionDesk = () => {
                   <span style={{ color: 'var(--text-primary)' }}>₹{guest360.billing?.subtotal}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>GST Tax (12%):</span>
-                  <span style={{ color: 'var(--text-primary)' }}>₹{guest360.billing?.tax}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>GST Tax (0% - Exempt):</span>
+                  <span style={{ color: 'var(--text-primary)' }}>₹0</span>
                 </div>
 
                 <div

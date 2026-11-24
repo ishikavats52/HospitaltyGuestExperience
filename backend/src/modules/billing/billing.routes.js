@@ -130,8 +130,8 @@ router.get('/stay/:stayId/folio', authenticate, async (req, res, next) => {
     }
 
     const subtotal = items.reduce((acc, i) => acc + i.totalPrice, 0);
-    const taxAmount = Math.round(subtotal * 0.12); // 12% GST
-    const totalAmount = subtotal + taxAmount;
+    const taxAmount = 0; // GST removed per requirement - no GST charged to guest
+    const totalAmount = subtotal;
 
     return ApiResponse.success(res, 'Guest folio details fetched', {
       stayId: activeStayId,
@@ -170,7 +170,16 @@ router.post('/stay/:stayId/settle', authenticate, async (req, res, next) => {
 
     stay.status = 'CHECKED_OUT';
     stay.checkedOutAt = new Date().toISOString();
+    stay.checkOutTime = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
     await stay.save();
+
+    if (stay.bookingId) {
+      await Booking.findByIdAndUpdate(stay.bookingId, {
+        status: 'CHECKED_OUT',
+        checkedOutAt: stay.checkedOutAt,
+        checkOutTime: stay.checkOutTime,
+      });
+    }
 
     // Release room to CLEANING for housekeeping turnover
     if (stay.roomId) {

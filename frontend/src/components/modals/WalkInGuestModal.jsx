@@ -26,20 +26,22 @@ export const WalkInGuestModal = ({
   availableRooms = [],
   properties = [],
 }) => {
-  const [formData, setFormData] = useState({
+  const getInitialFormData = () => ({
     guestName: '',
     phone: '',
     email: '',
     idType: 'AADHAAR',
     idNumber: '',
-    propertyId: '',
-    roomId: '',
+    propertyId: properties?.[0]?._id || '',
+    roomId: preselectedRoomId || '',
     checkInDate: new Date().toISOString().split('T')[0],
     checkOutDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
     totalAmount: '',
     directCheckIn: true,
     notes: '',
   });
+
+  const [formData, setFormData] = useState(getInitialFormData());
 
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [roomsList, setRoomsList] = useState(availableRooms || []);
@@ -51,12 +53,22 @@ export const WalkInGuestModal = ({
   const bodyScrollRef = useRef(null);
   const prevIsOpenRef = useRef(false);
 
-  // Fresh reset ONLY when modal transitions from closed to open
+  const resetFormState = () => {
+    setFormData(getInitialFormData());
+    setError(null);
+    setCreatedResult(null);
+    setCopiedLink(false);
+  };
+
+  const handleClose = () => {
+    resetFormState();
+    if (onClose) onClose();
+  };
+
+  // Fresh reset whenever modal transitions from closed to open
   useEffect(() => {
     if (isOpen && !prevIsOpenRef.current) {
-      setError(null);
-      setCreatedResult(null);
-      setCopiedLink(false);
+      resetFormState();
       fetchActiveBookings();
     }
     prevIsOpenRef.current = isOpen;
@@ -304,7 +316,7 @@ export const WalkInGuestModal = ({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={submitting}
             style={{
               background: 'none',
@@ -448,14 +460,24 @@ export const WalkInGuestModal = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn btn-gold"
-                style={{ width: '100%', padding: '12px', fontWeight: 700, fontSize: '0.92rem' }}
-              >
-                Complete & Return to Dashboard
-              </button>
+              <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '6px' }}>
+                <button
+                  type="button"
+                  onClick={resetFormState}
+                  className="btn btn-outline"
+                  style={{ flex: 1, padding: '12px', fontWeight: 600, fontSize: '0.86rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                >
+                  <UserPlus size={16} /> Register Another
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="btn btn-gold"
+                  style={{ flex: 1, padding: '12px', fontWeight: 700, fontSize: '0.86rem' }}
+                >
+                  Done & Return
+                </button>
+              </div>
             </div>
           ) : (
             <form
@@ -871,7 +893,7 @@ export const WalkInGuestModal = ({
           >
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               disabled={submitting}
               className="btn btn-outline"
               style={{ padding: '9px 18px', fontSize: '0.86rem' }}

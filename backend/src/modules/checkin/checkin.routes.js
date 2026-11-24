@@ -76,7 +76,7 @@ router.post('/submit', authenticate, async (req, res, next) => {
     }
 
     const verifiedTimestamp = new Date().toISOString();
-    const verifiedTimeStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const verifiedTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
     const finalIdType = idType || 'AADHAAR';
     const finalIdNumber = idNumber || '';
 
@@ -189,8 +189,10 @@ router.post('/checkout', authenticate, async (req, res, next) => {
     }
 
     const checkoutTimestamp = new Date().toISOString();
+    const checkoutTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
     stay.status = GUEST_JOURNEY_STATES.CHECKED_OUT;
     stay.checkedOutAt = checkoutTimestamp;
+    stay.checkOutTime = checkoutTimeStr;
 
     if (stay.save) {
       await stay.save();
@@ -198,6 +200,17 @@ router.post('/checkout', authenticate, async (req, res, next) => {
       await Stay.findByIdAndUpdate(stay._id, {
         status: GUEST_JOURNEY_STATES.CHECKED_OUT,
         checkedOutAt: checkoutTimestamp,
+        checkOutTime: checkoutTimeStr,
+      });
+    }
+
+    // Sync booking status and checkout time
+    if (stay.bookingId) {
+      const bId = typeof stay.bookingId === 'object' ? stay.bookingId._id || stay.bookingId : stay.bookingId;
+      await Booking.findByIdAndUpdate(bId, {
+        status: 'CHECKED_OUT',
+        checkedOutAt: checkoutTimestamp,
+        checkOutTime: checkoutTimeStr,
       });
     }
 

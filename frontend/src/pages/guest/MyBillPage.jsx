@@ -46,8 +46,8 @@ export const MyBillPage = () => {
   // Strictly in-stay items ordered by guest after check-in (kitchen dining & hotel services)
   const billableItems = (folio?.items || []).filter((item) => item.itemType !== 'ROOM');
   const subtotal = billableItems.reduce((acc, curr) => acc + (Number(curr.totalPrice) || 0), 0);
-  const taxAmount = Math.round(subtotal * 0.12);
-  const netTotal = subtotal + taxAmount;
+  const taxAmount = 0; // GST removed per requirement
+  const netTotal = subtotal;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -130,12 +130,8 @@ export const MyBillPage = () => {
 
           <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              <span>Subtotal</span>
+              <span>Total Charges</span>
               <span>₹{subtotal}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              <span>Taxes & GST (12%)</span>
-              <span>₹{taxAmount}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.15rem', fontWeight: 700, color: 'var(--gold-primary)', borderTop: '1px solid var(--border-color)', paddingTop: '12px', marginTop: '4px' }}>
               <span>Net Balance Due</span>
