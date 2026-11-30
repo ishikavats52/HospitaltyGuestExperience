@@ -57,10 +57,16 @@ router.get('/', authenticate, enforceTenantIsolation, async (req, res, next) => 
       const stay = allStays.find((s) => String(s.bookingId?._id || s.bookingId) === String(b._id));
       const property = allProperties.find((p) => String(p._id) === String(b.propertyId?._id || b.propertyId));
 
+      const isCheckedOut = b.status === 'CHECKED_OUT' || stay?.status === 'CHECKED_OUT';
+      const isCheckedIn = !isCheckedOut && (b.status === 'CHECKED_IN' || stay?.status === 'STAY_ACTIVE' || stay?.status === 'CHECKED_IN');
+      const resolvedStatus = isCheckedOut ? 'CHECKED_OUT' : isCheckedIn ? 'CHECKED_IN' : (b.status || 'CONFIRMED');
+      const resolvedStayStatus = isCheckedOut ? 'CHECKED_OUT' : isCheckedIn ? 'STAY_ACTIVE' : 'CHECK_IN_PENDING';
+
       return {
         ...b,
         _id: b._id,
         id: b._id,
+        status: resolvedStatus,
         bookingNumber: b.bookingNumber || `BK-${b._id?.slice(-6).toUpperCase()}`,
         guestName: guest?.name || b.guestName || 'Valued Guest',
         guestPhone: guest?.phone || b.guestPhone || '',
@@ -70,8 +76,9 @@ router.get('/', authenticate, enforceTenantIsolation, async (req, res, next) => 
         roomNumber: room?.roomNumber || b.roomNumber || 'Unassigned',
         roomTypeName: room?.roomTypeName || b.roomTypeName || 'Deluxe Room',
         propertyName: property?.name || 'Main Property',
+        propertyId: String(b.propertyId?._id || b.propertyId || property?._id || ''),
         stayId: stay?._id || null,
-        stayStatus: stay?.status || (b.status === 'CHECKED_IN' ? 'STAY_ACTIVE' : 'CHECK_IN_PENDING'),
+        stayStatus: resolvedStayStatus,
         magicLink: `/stay/${b.bookingNumber || b._id}`,
       };
     });
@@ -106,12 +113,16 @@ router.get('/today', authenticate, enforceTenantIsolation, async (req, res, next
       const stay = allStays.find((s) => String(s.bookingId?._id || s.bookingId) === String(b._id));
       const property = allProperties.find((p) => String(p._id) === String(b.propertyId?._id || b.propertyId));
 
-      const isCheckedIn = b.status === 'CHECKED_IN' || stay?.status === 'STAY_ACTIVE' || stay?.status === 'CHECKED_IN';
+      const isCheckedOut = b.status === 'CHECKED_OUT' || stay?.status === 'CHECKED_OUT';
+      const isCheckedIn = !isCheckedOut && (b.status === 'CHECKED_IN' || stay?.status === 'STAY_ACTIVE' || stay?.status === 'CHECKED_IN');
+      const resolvedStatus = isCheckedOut ? 'CHECKED_OUT' : isCheckedIn ? 'CHECKED_IN' : (b.status || 'CONFIRMED');
+      const resolvedStayStatus = isCheckedOut ? 'CHECKED_OUT' : isCheckedIn ? 'STAY_ACTIVE' : 'CHECK_IN_PENDING';
 
       return {
         ...b,
         _id: b._id,
         id: b._id,
+        status: resolvedStatus,
         bookingNumber: b.bookingNumber || `BK-${b._id?.slice(-6).toUpperCase()}`,
         guestName: guest?.name || b.guestName || 'Valued Guest',
         guestPhone: guest?.phone || b.guestPhone || '',
@@ -122,8 +133,9 @@ router.get('/today', authenticate, enforceTenantIsolation, async (req, res, next
         roomId: room?._id || b.roomId || null,
         roomTypeName: room?.roomTypeName || b.roomTypeName || 'Deluxe Room',
         propertyName: property?.name || 'Main Property',
+        propertyId: String(b.propertyId?._id || b.propertyId || property?._id || ''),
         stayId: stay?._id || null,
-        stayStatus: isCheckedIn ? 'STAY_ACTIVE' : (b.status === 'CHECKED_OUT' ? 'CHECKED_OUT' : 'CHECK_IN_PENDING'),
+        stayStatus: resolvedStayStatus,
         isWalkIn: b.source === 'WALK_IN' || b.isWalkIn === true,
         magicLink: `/stay/${b.bookingNumber || b._id}`,
       };

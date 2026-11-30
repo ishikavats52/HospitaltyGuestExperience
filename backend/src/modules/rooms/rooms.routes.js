@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { Room, RoomType } from './rooms.model.js';
 import { Property } from '../properties/properties.model.js';
 import { Hotel } from '../hotels/hotels.model.js';
+import { Stay } from '../stays/stays.model.js';
+import { Booking } from '../bookings/bookings.model.js';
 import { ApiResponse } from '../../utils/apiResponse.js';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { enforceTenantIsolation } from '../../middleware/tenant.middleware.js';
@@ -45,12 +47,37 @@ router.get('/', authenticate, enforceTenantIsolation, async (req, res, next) => 
     const hotelId = req.tenant.hotelId || req.user?.hotelId;
     const { propertyId, status } = req.query;
 
-    const [allRooms, allProperties, allTypes, allHotels] = await Promise.all([
+    const [allRooms, allProperties, allTypes, allHotels, allStays, allBookings] = await Promise.all([
       Room.find(),
       Property.find(),
       RoomType.find(),
       Hotel.find(),
+      Stay.find(),
+      Booking.find(),
     ]);
+
+    // Live Room Rack Auto-Reconciliation:
+    // If a room has status 'OCCUPIED' but has no active in-house guest (i.e. all stays/bookings checked out),
+    // automatically transition the room to 'CLEANING' so it is never stuck as occupied.
+    for (const room of allRooms) {
+      if (room.status === 'OCCUPIED') {
+        const hasActiveStay = allStays.some(
+          (s) =>
+            (String(s.roomId?._id || s.roomId) === String(room._id) || String(s.roomNumber) === String(room.roomNumber)) &&
+            (s.status === 'CHECKED_IN' || s.status === 'STAY_ACTIVE')
+        );
+        const hasActiveBooking = allBookings.some(
+          (b) =>
+            (String(b.roomId?._id || b.roomId) === String(room._id) || String(b.roomNumber) === String(room.roomNumber)) &&
+            b.status === 'CHECKED_IN'
+        );
+
+        if (!hasActiveStay && !hasActiveBooking) {
+          room.status = 'CLEANING';
+          await Room.findByIdAndUpdate(room._id, { status: 'CLEANING' });
+        }
+      }
+    }
 
     let filtered = allRooms;
 

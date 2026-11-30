@@ -233,12 +233,26 @@ router.post('/checkout', staffOrDemoAuth, async (req, res, next) => {
     if (!stay) return ApiResponse.error(res, 'Stay not found', 404);
 
     stay.status = 'CHECKED_OUT';
-    stay.checkedOutAt = new Date();
+    stay.checkedOutAt = new Date().toISOString();
+    stay.checkOutTime = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
     await stay.save();
 
-    if (stay.roomId) {
-      const rId = typeof stay.roomId === 'object' ? stay.roomId._id || stay.roomId : stay.roomId;
+    if (stay.bookingId) {
+      const bId = typeof stay.bookingId === 'object' ? stay.bookingId._id || stay.bookingId : stay.bookingId;
+      await Booking.findByIdAndUpdate(bId, {
+        status: 'CHECKED_OUT',
+        checkedOutAt: stay.checkedOutAt,
+        checkOutTime: stay.checkOutTime,
+      });
+    }
+
+    const targetRoomId = stay.roomId || (stay.bookingId && typeof stay.bookingId === 'object' ? stay.bookingId.roomId : null);
+    if (targetRoomId) {
+      const rId = typeof targetRoomId === 'object' ? targetRoomId._id || targetRoomId : targetRoomId;
       await Room.findByIdAndUpdate(rId, { status: 'CLEANING' });
+    }
+    if (stay.roomNumber && stay.roomNumber !== 'Unassigned') {
+      await Room.findOneAndUpdate({ roomNumber: String(stay.roomNumber) }, { status: 'CLEANING' });
     }
 
     const fullDetails = await compileGuest360(stay._id);

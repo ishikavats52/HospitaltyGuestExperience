@@ -138,8 +138,10 @@ router.post('/:id/checkout', authenticate, async (req, res, next) => {
     if (!stay) return ApiResponse.error(res, 'Stay not found', 404);
 
     const checkoutTimestamp = new Date().toISOString();
+    const checkoutTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
     stay.status = GUEST_JOURNEY_STATES.CHECKED_OUT;
     stay.checkedOutAt = checkoutTimestamp;
+    stay.checkOutTime = checkoutTimeStr;
 
     if (stay.save) {
       await stay.save();
@@ -147,12 +149,26 @@ router.post('/:id/checkout', authenticate, async (req, res, next) => {
       await Stay.findByIdAndUpdate(stay._id, {
         status: GUEST_JOURNEY_STATES.CHECKED_OUT,
         checkedOutAt: checkoutTimestamp,
+        checkOutTime: checkoutTimeStr,
       });
     }
 
-    if (stay.roomId) {
-      const rId = typeof stay.roomId === 'object' ? stay.roomId._id || stay.roomId : stay.roomId;
+    if (stay.bookingId) {
+      const bId = typeof stay.bookingId === 'object' ? stay.bookingId._id || stay.bookingId : stay.bookingId;
+      await Booking.findByIdAndUpdate(bId, {
+        status: 'CHECKED_OUT',
+        checkedOutAt: checkoutTimestamp,
+        checkOutTime: checkoutTimeStr,
+      });
+    }
+
+    const targetRoomId = stay.roomId || (stay.bookingId && typeof stay.bookingId === 'object' ? stay.bookingId.roomId : null);
+    if (targetRoomId) {
+      const rId = typeof targetRoomId === 'object' ? targetRoomId._id || targetRoomId : targetRoomId;
       await Room.findByIdAndUpdate(rId, { status: 'CLEANING' });
+    }
+    if (stay.roomNumber && stay.roomNumber !== 'Unassigned') {
+      await Room.findOneAndUpdate({ roomNumber: String(stay.roomNumber) }, { status: 'CLEANING' });
     }
 
     return ApiResponse.success(res, 'Check-out completed successfully', stay);

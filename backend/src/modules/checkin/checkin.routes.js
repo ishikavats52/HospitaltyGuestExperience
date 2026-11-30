@@ -214,13 +214,17 @@ router.post('/checkout', authenticate, async (req, res, next) => {
       });
     }
 
-    // Release room back to AVAILABLE / CLEANING
-    if (stay.roomId) {
-      const rId = typeof stay.roomId === 'object' ? stay.roomId._id || stay.roomId : stay.roomId;
-      await Room.findByIdAndUpdate(rId, { status: 'AVAILABLE' });
+    // Release room back to CLEANING for housekeeping turnover
+    const targetRoomId = stay.roomId || (stay.bookingId && typeof stay.bookingId === 'object' ? stay.bookingId.roomId : null);
+    if (targetRoomId) {
+      const rId = typeof targetRoomId === 'object' ? targetRoomId._id || targetRoomId : targetRoomId;
+      await Room.findByIdAndUpdate(rId, { status: 'CLEANING' });
+    }
+    if (stay.roomNumber && stay.roomNumber !== 'Unassigned') {
+      await Room.findOneAndUpdate({ roomNumber: String(stay.roomNumber) }, { status: 'CLEANING' });
     }
 
-    return ApiResponse.success(res, 'Check-out completed successfully. Room released.', {
+    return ApiResponse.success(res, 'Check-out completed successfully. Room moved to Cleaning.', {
       stayId: stay._id,
       status: stay.status,
       checkedOutAt: stay.checkedOutAt,
@@ -262,8 +266,10 @@ router.get('/guests', authenticate, enforceTenantIsolation, async (req, res, nex
           if (!room) room = await Room.findOne({ _id: rId });
         }
 
-        const isCheckedIn = stay.status === 'CHECKED_IN' || stay.status === 'STAY_ACTIVE';
-        const isCheckedOut = stay.status === 'CHECKED_OUT';
+        const isCheckedOut = stay.status === 'CHECKED_OUT' || booking?.status === 'CHECKED_OUT';
+        const isCheckedIn = !isCheckedOut && (stay.status === 'CHECKED_IN' || stay.status === 'STAY_ACTIVE' || booking?.status === 'CHECKED_IN');
+        const resolvedStatus = isCheckedOut ? 'CHECKED_OUT' : isCheckedIn ? 'CHECKED_IN' : (stay.status || booking?.status || 'BOOKING_CONFIRMED');
+        const resolvedPropertyId = String(stay.propertyId || booking?.propertyId || room?.propertyId || '');
 
         const idType = stay.idType || guest?.idType || 'AADHAAR';
         const idNumber = stay.idNumber || guest?.idNumber || '412630822252';
@@ -275,27 +281,50 @@ router.get('/guests', authenticate, enforceTenantIsolation, async (req, res, nex
           _id: stay._id,
           stayId: stay._id,
           hotelId: stay.hotelId,
-          status: stay.status || (isCheckedIn ? 'CHECKED_IN' : 'BOOKING_CONFIRMED'),
+          propertyId: resolvedPropertyId,
+          status: resolvedStatus,
+          stayStatus: resolvedStatus,
           checkedInAt: stay.checkedInAt || null,
           checkedOutAt: stay.checkedOutAt || null,
+          checkInTime: stay.checkInTime || null,
+          checkOutTime: stay.checkOutTime || null,
+          stay: {
+            _id: stay._id,
+            id: stay._id,
+            status: resolvedStatus,
+            propertyId: resolvedPropertyId,
+            checkedInAt: stay.checkedInAt || null,
+            checkedOutAt: stay.checkedOutAt || null,
+            checkInTime: stay.checkInTime || null,
+            checkOutTime: stay.checkOutTime || null,
+            idType,
+            idNumber,
+            idDocumentUrl,
+            selfieUrl,
+            signatureUrl,
+            isVerified: isCheckedIn || stay.isVerified || guest?.isVerified || false,
+          },
           guest: {
             _id: guest?._id,
-            name: guest?.name || 'Registered Guest',
-            phone: guest?.phone || '9876543210',
-            email: guest?.email || 'guest@example.com',
+            name: guest?.name || booking?.guestName || 'Registered Guest',
+            phone: guest?.phone || booking?.guestPhone || '9876543210',
+            email: guest?.email || booking?.guestEmail || 'guest@example.com',
           },
           booking: {
             _id: booking?._id,
             bookingNumber: booking?.bookingNumber || 'BK-101',
+            propertyId: resolvedPropertyId,
             checkInDate: booking?.checkInDate || stay.createdAt,
             checkOutDate: booking?.checkOutDate || null,
             totalAmount: booking?.totalAmount || 4500,
+            status: booking?.status || resolvedStatus,
           },
           room: {
             _id: room?._id || stay.roomId,
             roomNumber: room?.roomNumber || stay.roomNumber || booking?.roomNumber || 'Assigned',
             floor: room?.floor || 1,
-            status: room?.status || (isCheckedIn ? 'OCCUPIED' : 'AVAILABLE'),
+            status: room?.status || (isCheckedIn ? 'OCCUPIED' : isCheckedOut ? 'CLEANING' : 'AVAILABLE'),
+            propertyId: resolvedPropertyId,
           },
           kyc: {
             idType,
