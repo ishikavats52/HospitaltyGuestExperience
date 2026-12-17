@@ -7,6 +7,7 @@ import { Booking } from '../bookings/bookings.model.js';
 import { ApiResponse } from '../../utils/apiResponse.js';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { enforceTenantIsolation } from '../../middleware/tenant.middleware.js';
+import { uploadDataUrlToStorage } from '../../config/s3.js';
 
 const router = Router();
 
@@ -216,8 +217,15 @@ router.post('/', authenticate, enforceTenantIsolation, async (req, res, next) =>
       }
     }
 
-    // Curate images
+    // Curate images (offload any inline base64 data URLs to S3/storage)
     let finalImages = Array.isArray(images) && images.length > 0 ? images.filter(Boolean) : [];
+    if (finalImages.length > 0) {
+      finalImages = await Promise.all(
+        finalImages.map((img, idx) =>
+          uploadDataUrlToStorage(img, { folder: 'rooms', tenantId: String(hotelId), fileName: `room-${idx}.jpg` })
+        )
+      );
+    }
     if (finalImages.length === 0) {
       finalImages = [DEFAULT_ROOM_IMAGES[Math.floor(Math.random() * DEFAULT_ROOM_IMAGES.length)]];
     }
@@ -262,7 +270,19 @@ router.patch('/:id/status', authenticate, async (req, res, next) => {
     if (roomTypeId) updateData.roomTypeId = roomTypeId;
     if (roomTypeName) updateData.roomTypeName = roomTypeName;
     if (pricePerNight !== undefined) updateData.pricePerNight = Number(pricePerNight);
-    if (images !== undefined) updateData.images = images;
+    if (images !== undefined) {
+      updateData.images = Array.isArray(images)
+        ? await Promise.all(
+            images.filter(Boolean).map((img, idx) =>
+              uploadDataUrlToStorage(img, {
+                folder: 'rooms',
+                tenantId: req.user?.hotelId || 'shared',
+                fileName: `room-${idx}.jpg`,
+              })
+            )
+          )
+        : images;
+    }
     if (amenities !== undefined) updateData.amenities = amenities;
     if (inventory !== undefined) updateData.inventory = inventory;
 
@@ -289,7 +309,19 @@ router.patch('/:id', authenticate, async (req, res, next) => {
     if (roomTypeId) updateData.roomTypeId = roomTypeId;
     if (roomTypeName) updateData.roomTypeName = roomTypeName;
     if (pricePerNight !== undefined) updateData.pricePerNight = Number(pricePerNight);
-    if (images !== undefined) updateData.images = images;
+    if (images !== undefined) {
+      updateData.images = Array.isArray(images)
+        ? await Promise.all(
+            images.filter(Boolean).map((img, idx) =>
+              uploadDataUrlToStorage(img, {
+                folder: 'rooms',
+                tenantId: req.user?.hotelId || 'shared',
+                fileName: `room-${idx}.jpg`,
+              })
+            )
+          )
+        : images;
+    }
     if (amenities !== undefined) updateData.amenities = amenities;
     if (inventory !== undefined) updateData.inventory = inventory;
 

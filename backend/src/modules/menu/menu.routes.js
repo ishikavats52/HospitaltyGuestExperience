@@ -3,6 +3,7 @@ import { MenuCategory, MenuItem } from './menu.model.js';
 import { ApiResponse } from '../../utils/apiResponse.js';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { enforceTenantIsolation } from '../../middleware/tenant.middleware.js';
+import { uploadDataUrlToStorage } from '../../config/s3.js';
 
 const router = Router();
 
@@ -55,8 +56,11 @@ router.get('/', authenticate, enforceTenantIsolation, async (req, res, next) => 
 router.post('/items', authenticate, enforceTenantIsolation, async (req, res, next) => {
   try {
     const { name, categoryId, price, description, isVegetarian, isAvailable, image, imageUrl, preparationTime } = req.body;
-    const finalImage = image || imageUrl || '';
     const hotelId = req.tenant.hotelId || req.user?.hotelId;
+    const rawImage = image || imageUrl || '';
+    const finalImage = rawImage
+      ? await uploadDataUrlToStorage(rawImage, { folder: 'menu', tenantId: hotelId || 'shared', fileName: 'dish.jpg' })
+      : '';
     const item = await MenuItem.create({
       hotelId,
       propertyId: req.tenant.propertyId,
@@ -79,7 +83,18 @@ router.post('/items', authenticate, enforceTenantIsolation, async (req, res, nex
 
 router.patch('/items/:id', authenticate, async (req, res, next) => {
   try {
-    const updated = await MenuItem.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const patchBody = { ...req.body };
+    const rawImg = patchBody.image || patchBody.imageUrl;
+    if (rawImg && typeof rawImg === 'string' && rawImg.startsWith('data:')) {
+      const storedUrl = await uploadDataUrlToStorage(rawImg, {
+        folder: 'menu',
+        tenantId: req.user?.hotelId || 'shared',
+        fileName: 'dish.jpg',
+      });
+      if (patchBody.image) patchBody.image = storedUrl;
+      if (patchBody.imageUrl) patchBody.imageUrl = storedUrl;
+    }
+    const updated = await MenuItem.findByIdAndUpdate(req.params.id, patchBody, { new: true });
     if (!updated) return ApiResponse.error(res, 'Menu item not found', 404);
     return ApiResponse.success(res, 'Menu item updated', updated);
   } catch (err) {

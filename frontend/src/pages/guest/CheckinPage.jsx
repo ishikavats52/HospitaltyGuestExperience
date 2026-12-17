@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { compressImageToDataUrl, uploadAssetToS3 } from '../../utils/imageUpload.js';
 
 export const CheckinPage = () => {
   const { currentUser, refreshSession } = useAuth();
@@ -28,6 +29,7 @@ export const CheckinPage = () => {
   const [idType, setIdType] = useState('AADHAAR');
   const [idNumber, setIdNumber] = useState(currentUser?.stay?.idNumber || '');
   const [idImage, setIdImage] = useState(null);
+  const [idFileObj, setIdFileObj] = useState(null);
   const [idFileName, setIdFileName] = useState('');
 
   // Camera & Selfie State
@@ -72,27 +74,38 @@ export const CheckinPage = () => {
     return idNumber.length >= 6;
   };
 
-  // Instant ID Document File Upload (Zero fake delays, zero fake OCR)
-  const handleIdFileUpload = (e) => {
+  // Compressed ID Document File Upload (prevents multi-MB mobile payloads)
+  const handleIdFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
-      setError('Please upload an image file (JPG, PNG, WEBP) for verification');
+      setError('Please upload an image file (JPG, PNG, WEBP) or PDF for verification');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setIdImage(reader.result);
+    try {
+      if (file.type === 'application/pdf') {
+        setIdFileObj(file);
+        setIdImage('PDF_SELECTED');
+        setIdFileName(file.name);
+        setError(null);
+        return;
+      }
+
+      const compact = await compressImageToDataUrl(file, { maxDim: 1200, quality: 0.74 });
+      setIdFileObj(null);
+      setIdImage(compact);
       setIdFileName(file.name);
       setError(null);
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setError(err.message || 'Could not process the selected document image.');
+    }
   };
 
   const removeIdDocument = () => {
     setIdImage(null);
+    setIdFileObj(null);
     setIdFileName('');
   };
 
@@ -125,28 +138,30 @@ export const CheckinPage = () => {
     setCameraActive(false);
   };
 
-  const captureSelfie = () => {
+  const captureSelfie = async () => {
     if (!videoRef.current) return;
     const canvas = document.createElement('canvas');
     canvas.width = videoRef.current.videoWidth || 640;
     canvas.height = videoRef.current.videoHeight || 480;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const rawUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const compact = await compressImageToDataUrl(rawUrl, { maxDim: 800, quality: 0.74 });
 
-    setSelfieImage(dataUrl);
+    setSelfieImage(compact);
     stopCamera();
   };
 
-  const handleSelfieFileUpload = (e) => {
+  const handleSelfieFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSelfieImage(reader.result);
+    try {
+      const compact = await compressImageToDataUrl(file, { maxDim: 800, quality: 0.74 });
+      setSelfieImage(compact);
       setError(null);
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setError(err.message || 'Could not process the selected photo.');
+    }
   };
 
   const removeSelfie = () => {
@@ -249,13 +264,35 @@ export const CheckinPage = () => {
     setLoading(true);
     setError(null);
     try {
+      // Upload each KYC file cleanly to S3 first so /checkin/submit stays tiny (<1 KB JSON)
+      const [idDocUrl, selfieS3Url, signatureS3Url] = await Promise.all([
+        uploadAssetToS3(idFileObj || idImage, {
+          folder: 'kyc',
+          maxDim: 1200,
+          quality: 0.74,
+          fileName: idFileName || 'aadhaar.jpg',
+        }),
+        uploadAssetToS3(selfieImage, {
+          folder: 'kyc',
+          maxDim: 800,
+          quality: 0.74,
+          fileName: 'selfie.jpg',
+        }),
+        uploadAssetToS3(signatureImage, {
+          folder: 'kyc',
+          maxDim: 480,
+          quality: 0.85,
+          fileName: 'signature.png',
+        }),
+      ]);
+
       await api.post('/checkin/submit', {
         stayId: stayId || 'default-stay',
         idType,
         idNumber,
-        idDocumentUrl: idImage,
-        selfieUrl: selfieImage,
-        signatureUrl: signatureImage,
+        idDocumentUrl: idDocUrl,
+        selfieUrl: selfieS3Url,
+        signatureUrl: signatureS3Url,
       });
 
       if (refreshSession) {
@@ -442,17 +479,37 @@ export const CheckinPage = () => {
                     background: 'var(--gold-soft)',
                   }}
                 >
-                  <img
-                    src={idImage}
-                    alt="Uploaded ID preview"
-                    style={{
-                      width: '74px',
-                      height: '52px',
-                      objectFit: 'cover',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-color)',
-                    }}
-                  />
+                  {idImage === 'PDF_SELECTED' ? (
+                    <div
+                      style={{
+                        width: '74px',
+                        height: '52px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border-color)',
+                        background: '#FFFFFF',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        color: 'var(--gold-dark)',
+                      }}
+                    >
+                      PDF
+                    </div>
+                  ) : (
+                    <img
+                      src={idImage}
+                      alt="Uploaded ID preview"
+                      style={{
+                        width: '74px',
+                        height: '52px',
+                        objectFit: 'cover',
+                        borderRadius: '6px',
+                        border: '1px solid var(--border-color)',
+                      }}
+                    />
+                  )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {idFileName || `${idType.replace('_', ' ')} Uploaded`}

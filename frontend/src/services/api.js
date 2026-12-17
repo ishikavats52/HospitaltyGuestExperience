@@ -2,6 +2,7 @@ import axios from 'axios';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -70,7 +71,17 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const message = error.response?.data?.message || error.message || 'Something went wrong';
+    const status = error.response?.status;
+    let message = error.response?.data?.message || error.message || 'Something went wrong';
+
+    if (status === 413) {
+      message = 'Uploaded file is too large. Please choose a smaller photo or image.';
+    } else if (status === 502 || status === 503 || status === 504) {
+      message = 'Upload gateway timeout or server busy (502/504). Please try again.';
+    } else if (error.code === 'ECONNABORTED') {
+      message = 'Request timed out. Please check your internet connection and retry.';
+    }
+
     return Promise.reject(new Error(message));
   }
 );

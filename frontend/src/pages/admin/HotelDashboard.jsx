@@ -1761,6 +1761,29 @@ export const HotelDashboard = () => {
                 <span style={{ color: 'var(--text-secondary)' }}>Verification Status:</span>
                 <span className="badge badge-free" style={{ fontSize: '0.72rem' }}>VERIFIED</span>
               </div>
+
+              {(selectedKycGuest.kyc?.idDocumentUrl || selectedKycGuest.kyc?.selfieUrl || selectedKycGuest.kyc?.signatureUrl) && (
+                <div style={{ marginTop: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-color)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px' }}>
+                  {selectedKycGuest.kyc?.idDocumentUrl && (
+                    <a href={selectedKycGuest.kyc.idDocumentUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+                      <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>ID Document</div>
+                      <img src={selectedKycGuest.kyc.idDocumentUrl} alt="ID Document" style={{ width: '100%', height: '84px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border-color)' }} />
+                    </a>
+                  )}
+                  {selectedKycGuest.kyc?.selfieUrl && (
+                    <a href={selectedKycGuest.kyc.selfieUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+                      <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Guest Selfie</div>
+                      <img src={selectedKycGuest.kyc.selfieUrl} alt="Guest Selfie" style={{ width: '100%', height: '84px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border-color)' }} />
+                    </a>
+                  )}
+                  {selectedKycGuest.kyc?.signatureUrl && (
+                    <a href={selectedKycGuest.kyc.signatureUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+                      <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Signature</div>
+                      <img src={selectedKycGuest.kyc.signatureUrl} alt="Signature" style={{ width: '100%', height: '84px', objectFit: 'contain', background: '#FAF8F5', borderRadius: '8px', border: '1px solid var(--border-color)' }} />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             <button

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { uploadAssetToS3 } from '../../utils/imageUpload.js';
 
 // Curated high-resolution hospitality photo presets
 const PHOTO_PRESETS = [
@@ -448,13 +449,21 @@ export const RoomManager = () => {
     setCreateError(null);
 
     try {
+      const uploadedImages = await Promise.all(
+        selectedImages.map((img, idx) =>
+          img.startsWith('data:')
+            ? uploadAssetToS3(img, { folder: 'rooms', maxDim: 1200, quality: 0.78, fileName: `room-${idx}.jpg` })
+            : img
+        )
+      );
+
       await api.post('/rooms', {
         roomNumber: newRoomNumber.trim(),
         floor: Number(newFloor) || 1,
         propertyId: targetPropertyId,
         roomTypeName: newRoomTypeName.trim() || 'Deluxe Suite',
         pricePerNight: Number(newPrice) || 4500,
-        images: selectedImages,
+        images: uploadedImages,
         amenities: selectedAmenities,
         inventory: roomInventory,
         status: 'AVAILABLE',
@@ -551,13 +560,21 @@ export const RoomManager = () => {
     setEditError(null);
 
     try {
+      const uploadedEditImages = await Promise.all(
+        editImages.map((img, idx) =>
+          img.startsWith('data:')
+            ? uploadAssetToS3(img, { folder: 'rooms', maxDim: 1200, quality: 0.78, fileName: `room-${idx}.jpg` })
+            : img
+        )
+      );
+
       const payload = {
         roomNumber: editRoomNumber.trim(),
         floor: Number(editFloor) || 1,
         roomTypeName: editRoomTypeName.trim() || 'Deluxe Suite',
         pricePerNight: Number(editPrice) || 4500,
         status: editStatus,
-        images: editImages,
+        images: uploadedEditImages,
         amenities: editSelectedAmenities,
         inventory: editRoomInventory,
       };

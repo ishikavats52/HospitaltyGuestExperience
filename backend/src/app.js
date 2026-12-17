@@ -30,6 +30,7 @@ import ordersRoutes from './modules/orders/orders.routes.js';
 import servicesRoutes from './modules/services/services.routes.js';
 import billingRoutes from './modules/billing/billing.routes.js';
 import feedbackRoutes from './modules/feedback/feedback.routes.js';
+import uploadsRoutes from './modules/uploads/uploads.routes.js';
 
 const app = express();
 
@@ -87,6 +88,7 @@ app.use(`${API_BASE}/orders`, ordersRoutes);
 app.use(`${API_BASE}`, servicesRoutes); // covers /hotels/:hotelId/services & /service-requests
 app.use(`${API_BASE}/billing`, billingRoutes);
 app.use(`${API_BASE}/feedback`, feedbackRoutes);
+app.use(`${API_BASE}/uploads`, uploadsRoutes);
 
 // Catch 404
 app.use('*', (req, res) => {

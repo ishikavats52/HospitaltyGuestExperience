@@ -8,6 +8,7 @@ import { generateSecureToken, generateQRCodeDataUrl } from '../../utils/qrGenera
 import { ApiResponse } from '../../utils/apiResponse.js';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { enforceTenantIsolation } from '../../middleware/tenant.middleware.js';
+import { uploadDataUrlToStorage } from '../../config/s3.js';
 
 const router = Router();
 
@@ -80,15 +81,23 @@ router.post('/submit', authenticate, async (req, res, next) => {
     const finalIdType = idType || 'AADHAAR';
     const finalIdNumber = idNumber || '';
 
+    // Offload any base64 image payloads to S3/storage so DynamoDB items stay small
+    const tenantId = stay.hotelId || req.user?.hotelId || 'shared';
+    const [storedIdDocUrl, storedSelfieUrl, storedSignatureUrl] = await Promise.all([
+      uploadDataUrlToStorage(idDocumentUrl, { folder: 'kyc', tenantId, fileName: 'id-document.jpg' }),
+      uploadDataUrlToStorage(selfieUrl, { folder: 'kyc', tenantId, fileName: 'selfie.jpg' }),
+      uploadDataUrlToStorage(signatureUrl, { folder: 'kyc', tenantId, fileName: 'signature.png' }),
+    ]);
+
     // Update Guest record if guestId exists
     if (stay.guestId) {
       const gId = typeof stay.guestId === 'object' ? stay.guestId._id || stay.guestId : stay.guestId;
       await Guest.findByIdAndUpdate(gId, {
         idType: finalIdType,
         idNumber: finalIdNumber,
-        idDocumentUrl: idDocumentUrl || null,
-        selfieUrl: selfieUrl || null,
-        signatureUrl: signatureUrl || null,
+        idDocumentUrl: storedIdDocUrl || null,
+        selfieUrl: storedSelfieUrl || null,
+        signatureUrl: storedSignatureUrl || null,
         isVerified: true,
       });
     }
@@ -110,9 +119,9 @@ router.post('/submit', authenticate, async (req, res, next) => {
     stay.checkInTime = verifiedTimeStr;
     stay.idType = finalIdType;
     stay.idNumber = finalIdNumber;
-    stay.idDocumentUrl = idDocumentUrl || null;
-    stay.selfieUrl = selfieUrl || null;
-    stay.signatureUrl = signatureUrl || null;
+    stay.idDocumentUrl = storedIdDocUrl || null;
+    stay.selfieUrl = storedSelfieUrl || null;
+    stay.signatureUrl = storedSignatureUrl || null;
     stay.isVerified = true;
     stay.qrTokenHash = tokenHash;
     stay.qrPassUrl = qrDataUrl;
@@ -126,9 +135,9 @@ router.post('/submit', authenticate, async (req, res, next) => {
         checkInTime: verifiedTimeStr,
         idType: finalIdType,
         idNumber: finalIdNumber,
-        idDocumentUrl,
-        selfieUrl,
-        signatureUrl,
+        idDocumentUrl: storedIdDocUrl,
+        selfieUrl: storedSelfieUrl,
+        signatureUrl: storedSignatureUrl,
         isVerified: true,
         qrTokenHash: tokenHash,
         qrPassUrl: qrDataUrl,

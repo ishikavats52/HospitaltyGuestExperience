@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Utensils, Plus, Check, RefreshCw, Power, DollarSign, CheckCircle2, Trash2, Tag, X, Image as ImageIcon, Upload, Camera, Clock } from 'lucide-react';
 import api from '../../services/api.js';
+import { compressImageToDataUrl, uploadAssetToS3 } from '../../utils/imageUpload.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 const CULINARY_PRESETS = [
@@ -147,6 +148,16 @@ export const MenuManager = () => {
     if (!name || !price) return;
     setCreating(true);
     try {
+      let finalDishImage = image || imageUrlInput || '';
+      if (finalDishImage && finalDishImage.startsWith('data:')) {
+        finalDishImage = await uploadAssetToS3(finalDishImage, {
+          folder: 'menu',
+          maxDim: 1000,
+          quality: 0.76,
+          fileName: 'dish.jpg',
+        });
+      }
+
       await api.post('/menu/items', {
         name,
         categoryId: categoryId || (categories[0]?._id),
@@ -155,8 +166,8 @@ export const MenuManager = () => {
         preparationTime: preparationTime.trim() || '15-20 mins',
         isVegetarian,
         isAvailable: true,
-        image: image || imageUrlInput || '',
-        imageUrl: image || imageUrlInput || '',
+        image: finalDishImage,
+        imageUrl: finalDishImage,
       });
       showToast(`Dish "${name}" added to in-room dining menu!`);
       setName('');
@@ -564,15 +575,14 @@ export const MenuManager = () => {
                       id="dish-image-file-input"
                       accept="image/*"
                       style={{ display: 'none' }}
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const reader = new FileReader();
-                          reader.onloadend = () => {
-                            setImage(reader.result);
+                          const compact = await compressImageToDataUrl(file, { maxDim: 1000, quality: 0.76 });
+                          if (compact) {
+                            setImage(compact);
                             setImageUrlInput('');
-                          };
-                          reader.readAsDataURL(file);
+                          }
                         }
                       }}
                     />
@@ -584,15 +594,14 @@ export const MenuManager = () => {
                       accept="image/*"
                       capture="environment"
                       style={{ display: 'none' }}
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const reader = new FileReader();
-                          reader.onloadend = () => {
-                            setImage(reader.result);
+                          const compact = await compressImageToDataUrl(file, { maxDim: 1000, quality: 0.76 });
+                          if (compact) {
+                            setImage(compact);
                             setImageUrlInput('');
-                          };
-                          reader.readAsDataURL(file);
+                          }
                         }
                       }}
                     />
